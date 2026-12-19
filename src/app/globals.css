@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Terramory design tokens.
+ * Warm "paper & ink" palette with a terracotta accent. All text/background
+ * pairs below meet WCAG AA (4.5:1) for body text.
+ */
+:root {
+  --bg: #f3efe7;
+  --surface: #fffdf8;
+  --surface-2: #f0ebe1;
+  --surface-3: #e6dfd2;
+  --ink: #1d1b18;
+  --ink-soft: #3f3b35;
+  --muted: #6a6358;
+  --line: #e0d8c9;
+  --accent: #a8432a;
+  --accent-hover: #8f381f;
+  --accent-ink: #ffffff;
+  --accent-soft: #f5e1d6;
+  --success: #2f6f4e;
+  --danger: #b42318;
+  --focus: #1f6feb;
+  --shadow: 0 1px 2px rgb(40 30 20 / 0.06), 0 8px 28px rgb(40 30 20 / 0.10);
+  --map-bg: #efe9de;
+  --map-water: #c9d6d8;
+  --map-park: #e3e6d7;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #111214;
+  --surface: #191b1e;
+  --surface-2: #212428;
+  --surface-3: #2b2f34;
+  --ink: #f2eee7;
+  --ink-soft: #d6d0c6;
+  --muted: #a49d92;
+  --line: #31353b;
+  --accent: #e68a64;
+  --accent-hover: #f09d7b;
+  --accent-ink: #1b120d;
+  --accent-soft: #3a2a22;
+  --success: #6fcf97;
+  --danger: #ff8a7a;
+  --focus: #79b8ff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px rgb(0 0 0 / 0.45);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-ui), var(--font-ui-cyrillic), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-serif), var(--font-display-cyrillic), ui-serif, Georgia, serif;
+  --shadow-float: var(--shadow);
+  --animate-rise: rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: fade 180ms ease-out;
+  --animate-pulse-ring: pulse-ring 1.8s ease-out infinite;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes pulse-ring {
+  0% { transform: scale(0.6); opacity: 0.7; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* In the base layer so components that draw their own focus ring
+   (text fields, the search box) can opt out with `outline-none`. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Thin, quiet scrollbars inside panels */
+.scroll-quiet { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
+
+/* MapLibre chrome tuned to our palette */
+.maplibregl-ctrl-group {
+  background: var(--surface) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--shadow) !important;
+  overflow: hidden;
+}
+.maplibregl-ctrl-group button { width: 36px !important; height: 36px !important; }
+.maplibregl-ctrl-group button + button { border-top: 1px solid var(--line) !important; }
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) hue-rotate(180deg); }
+.maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--surface) 85%, transparent) !important;
+  color: var(--muted) !important;
+  font-size: 11px;
+}
+.maplibregl-ctrl-attrib a { color: var(--ink-soft) !important; }
+.dark .maplibregl-ctrl-attrib-button { filter: invert(1); }
+.maplibregl-canvas:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+
+/* Long-form story text */
+.prose-story { white-space: pre-line; line-height: 1.7; }

@@ -1,0 +1,195 @@
+// Terramory database schema.
+//
+// SQLite is used for local development. String columns are used instead of
+// native enums so that the schema stays portable to PostgreSQL later; the
+// allowed values are enforced by Zod validation in src/lib/constants.ts and
+// src/lib/validation.ts.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  /// Lower-case public handle, unique. Used in URLs and mentions.
+  username     String   @unique
+  /// Free-form name shown next to stories.
+  displayName  String
+  /// Always stored lower-cased.
+  email        String   @unique
+  /// scrypt hash in the format `scrypt$N$r$p$salt$hash`.
+  passwordHash String
+  /// Storage key of the processed avatar image (relative to UPLOAD_DIR).
+  avatarPath   String?
+  /// USER | ADMIN
+  role         String   @default("USER")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions  Session[]
+  memories  Memory[]
+  reactions Reaction[]
+  bookmarks Bookmark[]
+  reports   Report[]
+}
+
+model Session {
+  /// SHA-256 hash of the random session token. The raw token only ever
+  /// lives in the user's HTTP-only cookie.
+  id        String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userAgent String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Memory {
+  id          String @id @default(cuid())
+  userId      String
+  title       String
+  description String
+
+  /// Exact position chosen by the author. Never sent to other users when
+  /// locationPrecision is APPROXIMATE.
+  latitude          Float
+  longitude         Float
+  /// Position shown to everyone else (equal to the exact one, or a fuzzed
+  /// point within ~1 km when the author asked for an approximate location).
+  publicLatitude    Float
+  publicLongitude   Float
+  /// EXACT | APPROXIMATE
+  locationPrecision String @default("EXACT")
+
+  address     String?
+  city        String?
+  country     String?
+  countryCode String?
+
+  category      String
+  eventDate     DateTime
+  /// PRIVATE | PUBLIC
+  visibility    String    @default("PRIVATE")
+  /// ACTIVE | HIDDEN (hidden by a moderator after a report)
+  status        String    @default("ACTIVE")
+  /// Marks demonstration content created by prisma/seed.ts.
+  isDemo        Boolean   @default(false)
+  /// Denormalised total number of reactions, kept in sync transactionally.
+  reactionCount Int       @default(0)
+  publishedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  photos       MemoryPhoto[]
+  reactions    Reaction[]
+  bookmarks    Bookmark[]
+  reports      Report[]
+  translations MemoryTranslation[]
+
+  @@index([visibility, status, publicLatitude, publicLongitude])
+  @@index([userId, latitude, longitude])
+  @@index([userId, createdAt])
+  @@index([category])
+  @@index([eventDate])
+}
+
+model MemoryPhoto {
+  id        String   @id @default(cuid())
+  memoryId  String
+  /// Storage key relative to UPLOAD_DIR. Files are served only through
+  /// /api/photos/[id], which re-checks access rights.
+  filePath  String
+  width     Int
+  height    Int
+  sizeBytes Int
+  altText   String?
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  memory Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@index([memoryId, position])
+}
+
+model Reaction {
+  id        String   @id @default(cuid())
+  userId    String
+  memoryId  String
+  /// TOUCHING | FUNNY | AMAZING | SAD | RELATABLE
+  type      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memory Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  /// One reaction per user per story.
+  @@unique([userId, memoryId])
+  @@index([memoryId, type])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  memoryId  String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memory Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, memoryId])
+  @@index([memoryId])
+}
+
+model Report {
+  id         String    @id @default(cuid())
+  reporterId String
+  memoryId   String
+  /// SPAM | HARASSMENT | PERSONAL_INFO | INAPPROPRIATE | OTHER
+  reason     String
+  details    String?
+  /// OPEN | DISMISSED | ACTIONED
+  status     String    @default("OPEN")
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  reporter User   @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  memory   Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  /// A user can report a given story only once.
+  @@unique([reporterId, memoryId])
+  @@index([status, createdAt])
+}
+
+/// Cached machine translation of a memory into one interface language.
+/// Reused until the title or story changes (sourceHash), so each text is
+/// sent to the translation service at most once per language.
+model MemoryTranslation {
+  id          String   @id @default(cuid())
+  memoryId    String
+  /// Interface language code: en | lv | ru
+  targetLang  String
+  /// SHA-256 of the title and story that were translated.
+  sourceHash  String
+  /// Language detected by the service (lower-case ISO 639-1), when known.
+  sourceLang  String?
+  title       String
+  description String
+  /// deepl | mymemory
+  provider    String
+  createdAt   DateTime @default(now())
+
+  memory Memory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@unique([memoryId, targetLang])
+}
